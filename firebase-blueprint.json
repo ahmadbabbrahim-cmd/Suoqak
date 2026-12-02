@@ -1,0 +1,1064 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Mauritanian marketplace user profile and subscription status isolated by UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "phone": {
+          "type": "string",
+          "description": "8-digit Mauritanian phone number starting with 2, 3, or 4 (or empty string for Google-only signups)",
+          "minLength": 0,
+          "maxLength": 8,
+          "pattern": "^(|[234][0-9]{7})$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name of the marketplace member",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "wilaya": {
+          "type": "string",
+          "description": "Mauritanian region (Wilaya)",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "city": {
+          "type": "string",
+          "description": "Mauritanian city or district",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "avatarUrl": {
+          "type": "string",
+          "description": "Compressed square profile avatar data URL or photo URL",
+          "maxLength": 180000
+        },
+        "activePackage": {
+          "type": "string",
+          "description": "Current active promotion package",
+          "enum": [
+            "مجانية",
+            "أسبوع - 38 MRU",
+            "شهر - 190 MRU",
+            "شهران - 380 MRU",
+            "4 أشهر - 760 MRU",
+            "سنة - 1900 MRU",
+            "أسبوع - 50 MRU",
+            "شهر - 250 MRU",
+            "شهران - 500 MRU",
+            "4 أشهر - 1000 MRU",
+            "سنة - 2500 MRU"
+          ]
+        },
+        "trialStartAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "packageActivatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "isBanned": {
+          "type": "boolean",
+          "description": "Whether the account is suspended/banned by the app owner"
+        },
+        "banReason": {
+          "type": "string",
+          "description": "Reason for account suspension",
+          "maxLength": 300
+        },
+        "bannedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "bannedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "phone", "displayName", "city", "activePackage", "trialStartAt", "createdAt", "updatedAt"]
+    },
+    "SellerPublicProfile": {
+      "title": "SellerPublicProfile",
+      "description": "Public non-PII seller storefront metadata for viewing ratings and location.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "wilaya": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "city": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "avatarUrl": {
+          "type": "string",
+          "description": "Public square avatar data URL or photo URL for seller profile",
+          "maxLength": 180000
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "isBanned": {
+          "type": "boolean",
+          "description": "Whether the seller account is banned by the app owner"
+        },
+        "locationPrivate": {
+          "type": "boolean",
+          "description": "When true, user wilaya and city are kept private and hidden from public views"
+        },
+        "isVerifiedBlue": {
+          "type": "boolean",
+          "description": "Blue verification badge automatically granted to the app owner and approved trusted sellers"
+        },
+        "verifiedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "searchDemandCount": {
+          "type": "integer",
+          "description": "Number of unique buyers who searched for this seller"
+        },
+        "e2eePublicKey": {
+          "type": "string",
+          "description": "ECDH P-256 JWK public key for 1-on-1 end-to-end encrypted chat",
+          "maxLength": 512
+        },
+        "e2eeKeyId": {
+          "type": "string",
+          "description": "Thumbprint identifier of the user's current ECDH public key",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "wilaya", "city", "isPublic", "updatedAt"]
+    },
+    "MarketplaceAd": {
+      "title": "MarketplaceAd",
+      "description": "A marketplace listing or barter offer priced in Mauritanian Ouguiya (MRU).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sellerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "sellerPhone": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 8,
+          "pattern": "^[234][0-9]{7}$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "السيارات",
+            "الأراضي",
+            "المنازل",
+            "الإلكترونيات",
+            "المجوهرات",
+            "الأزياء",
+            "المبادلات",
+            "الهواتف",
+            "أجهزة الكمبيوتر"
+          ]
+        },
+        "listingType": {
+          "type": "string",
+          "enum": ["بيع", "مبادلة", "بيع أو مبادلة"]
+        },
+        "condition": {
+          "type": "string",
+          "enum": ["جديد", "مستعمل"]
+        },
+        "wilaya": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "price": {
+          "type": "number"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1500
+        },
+        "mediaUrl": {
+          "type": "string",
+          "maxLength": 900000
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["image", "video"]
+        },
+        "isPromoted": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "reserved", "sold"]
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "title", "category", "listingType", "city", "price", "description", "status", "isPublic", "createdAt", "updatedAt"]
+    },
+    "SellerReview": {
+      "title": "SellerReview",
+      "description": "Buyer rating and review for a marketplace seller after completing a transaction.",
+      "type": "object",
+      "properties": {
+        "sellerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "buyerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "buyerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "adId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "adTitle": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "rating": {
+          "type": "integer"
+        },
+        "comment": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 600
+        },
+        "purchaseVerified": {
+          "type": "boolean"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["sellerId", "buyerId", "buyerName", "rating", "comment", "purchaseVerified", "isPublic", "createdAt", "updatedAt"]
+    },
+    "OrderOrSupport": {
+      "title": "OrderOrSupport",
+      "description": "A package upgrade payment receipt or customer support ticket.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userPhone": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 8,
+          "pattern": "^(|[234][0-9]{7})$"
+        },
+        "transferPhone": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 8,
+          "pattern": "^[234][0-9]{7}$"
+        },
+        "orderKind": {
+          "type": "string",
+          "enum": ["upgrade", "support"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "packageName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "message": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 1000
+        },
+        "receiptImage": {
+          "type": "string",
+          "maxLength": 650000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected", "replied"]
+        },
+        "adminReply": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "userPhone", "transferPhone", "orderKind", "title", "message", "status", "createdAt", "updatedAt"]
+    },
+    "AdReport": {
+      "title": "AdReport",
+      "description": "User-submitted report or complaint against a marketplace ad or seller for owner review.",
+      "type": "object",
+      "properties": {
+        "reporterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reporterPhone": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 8,
+          "pattern": "^(|[234][0-9]{7})$"
+        },
+        "reporterName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "targetType": {
+          "type": "string",
+          "enum": ["ad", "seller"]
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "targetOwnerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "details": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "reviewing", "resolved", "dismissed"]
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["reporterId", "reporterPhone", "targetType", "targetId", "targetTitle", "reason", "details", "status", "createdAt", "updatedAt"]
+    },
+    "SearchSignal": {
+      "title": "SearchSignal",
+      "description": "Unique buyer search signal tracking demand for a seller toward Blue Badge verification.",
+      "type": "object",
+      "properties": {
+        "sellerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "viewerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "searchTerm": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["sellerId", "viewerId", "searchTerm", "createdAt"]
+    },
+    "FavoriteAd": {
+      "title": "FavoriteAd",
+      "description": "Private user-saved favorite marketplace or showcase ad link.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "adId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "adId", "createdAt"]
+    },
+    "PhoneQuota": {
+      "title": "PhoneQuota",
+      "description": "Strict account quota per Mauritanian phone number (max 1 account per phone, except 47342496 allowed up to 2).",
+      "type": "object",
+      "properties": {
+        "phone": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 8,
+          "pattern": "^[234][0-9]{7}$"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "slot1Uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "slot2Uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["phone", "count", "slot1Uid", "updatedAt"]
+    },
+    "AccountSecurity": {
+      "title": "AccountSecurity",
+      "description": "Per-user 2FA SMS and security preferences for a Soukak account.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "twoFactorEnabled": {
+          "type": "boolean"
+        },
+        "twoFactorMethod": {
+          "type": "string",
+          "enum": ["sms"]
+        },
+        "twoFactorPhone": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 8,
+          "pattern": "^[234][0-9]{7}$"
+        },
+        "twoFactorVerifiedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "twoFactorEnabled", "twoFactorMethod", "updatedAt"]
+    },
+    "ConnectedDevice": {
+      "title": "ConnectedDevice",
+      "description": "Connected device and active browser session registered to a user's Soukak account.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deviceId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deviceName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "browser": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "revoked"]
+        },
+        "revokedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastActiveAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "deviceId", "deviceName", "platform", "browser", "status", "createdAt", "lastActiveAt"]
+    },
+    "AccountActivity": {
+      "title": "AccountActivity",
+      "description": "Immutable chronological security and account activity log entry.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "login",
+            "register",
+            "device_connected",
+            "device_revoked",
+            "two_factor_enabled",
+            "two_factor_disabled",
+            "profile_updated",
+            "phone_changed",
+            "password_changed",
+            "ad_published",
+            "data_exported",
+            "companion_linked",
+            "companion_unlinked"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "deviceLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "details": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "action", "title", "deviceLabel", "createdAt"]
+    },
+    "RecoveryRequest": {
+      "title": "RecoveryRequest",
+      "description": "Account and password recovery request submitted by users who forgot their password.",
+      "type": "object",
+      "properties": {
+        "phone": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 8,
+          "pattern": "^[234][0-9]{7}$"
+        },
+        "contactMethod": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 120
+        },
+        "accountHint": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 300
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "reviewing", "resolved", "rejected"]
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["phone", "contactMethod", "accountHint", "status", "createdAt", "updatedAt"]
+    },
+    "AdEngagement": {
+      "title": "AdEngagement",
+      "description": "Real-time view and favorite interaction events on marketplace ads for seller performance analytics.",
+      "type": "object",
+      "properties": {
+        "adId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "adTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "adOwnerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["view", "favorite"]
+        },
+        "dayKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["adId", "adTitle", "adOwnerId", "actorId", "kind", "dayKey", "createdAt"]
+    },
+    "FcmDeviceToken": {
+      "title": "FcmDeviceToken",
+      "description": "Firebase Cloud Messaging Web Push device registration token for a user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["web"]
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "token", "platform", "enabled", "createdAt", "updatedAt"]
+    },
+    "UserNotification": {
+      "title": "UserNotification",
+      "description": "Push & in-app notification alerts for new chat messages and ad inquiries.",
+      "type": "object",
+      "properties": {
+        "recipientId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["message", "ad_inquiry"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "conversationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "adId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "adTitle": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "isRead": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["recipientId", "senderId", "senderName", "kind", "title", "body", "conversationId", "isRead", "createdAt"]
+    },
+    "EcosystemConfig": {
+      "title": "EcosystemConfig",
+      "description": "Owner-configured companion app bridge settings for Meta-style cross-app recognition with Soukak.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "companionAppId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "companionAppName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "companionAppUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "companionTagline": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "allowAutoHandoff": {
+          "type": "boolean"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["enabled", "companionAppId", "companionAppName", "allowAutoHandoff", "updatedAt"]
+    },
+    "EcosystemUserLink": {
+      "title": "EcosystemUserLink",
+      "description": "Per-user Meta-style Accounts Center link connecting a Soukak user account with the companion entertainment & chat app.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "companionAppId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "companionAppName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "companionAppUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "companionUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "companionDisplayName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "linkedVia": {
+          "type": "string",
+          "enum": ["handoff", "google_sso", "manual"]
+        },
+        "syncProfile": {
+          "type": "boolean"
+        },
+        "linkedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "companionAppId", "companionAppName", "linkedVia", "syncProfile", "linkedAt", "updatedAt"]
+    },
+    "DailyAdQuota": {
+      "title": "DailyAdQuota",
+      "description": "Per-user daily ad publishing counter enforcing a strict maximum of 3 ads per UTC day.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dayKey": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 16,
+          "pattern": "^[0-9]{4}_[0-9]{1,2}_[0-9]{1,2}$"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "dayKey", "count", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profiles containing Mauritanian phone PII and subscription status."
+    },
+    "/sellers/{sellerId}": {
+      "schema": { "$ref": "#/entities/SellerPublicProfile" },
+      "description": "Public non-PII seller profiles for storefront identity and Blue Verification Badge status."
+    },
+    "/ads/{adId}": {
+      "schema": { "$ref": "#/entities/MarketplaceAd" },
+      "description": "Publicly browsable marketplace ads and barter listings."
+    },
+    "/dailyAdQuotas/{quotaId}": {
+      "schema": { "$ref": "#/entities/DailyAdQuota" },
+      "description": "Per-user daily ad publishing quota enforcing a maximum of 3 ads per day."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/SellerReview" },
+      "description": "Public buyer ratings and comments for marketplace sellers."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderOrSupport" },
+      "description": "Private package upgrade requests and support inquiries."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/AdReport" },
+      "description": "User reports and complaints visible only to the reporter and the app owner."
+    },
+    "/searchSignals/{signalId}": {
+      "schema": { "$ref": "#/entities/SearchSignal" },
+      "description": "Unique search signals used to verify high buyer search demand for sellers."
+    },
+    "/favorites/{favoriteId}": {
+      "schema": { "$ref": "#/entities/FavoriteAd" },
+      "description": "Private per-user saved favorite ads list."
+    },
+    "/phoneQuotas/{phone}": {
+      "schema": { "$ref": "#/entities/PhoneQuota" },
+      "description": "Per-phone account registration quota guard."
+    },
+    "/accountSecurity/{userId}": {
+      "schema": { "$ref": "#/entities/AccountSecurity" },
+      "description": "Per-user SMS 2FA and account security preferences."
+    },
+    "/connectedDevices/{deviceDocId}": {
+      "schema": { "$ref": "#/entities/ConnectedDevice" },
+      "description": "Connected browser and device sessions linked to a user's Soukak account."
+    },
+    "/accountActivities/{activityId}": {
+      "schema": { "$ref": "#/entities/AccountActivity" },
+      "description": "Immutable security and account activity history per user."
+    },
+    "/recoveryRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/RecoveryRequest" },
+      "description": "Owner-only readable account recovery requests for users who lost access to their password."
+    },
+    "/adEngagements/{engagementId}": {
+      "schema": { "$ref": "#/entities/AdEngagement" },
+      "description": "Unique daily view and favorite interaction records per ad for seller performance analytics."
+    },
+    "/fcmTokens/{tokenId}": {
+      "schema": { "$ref": "#/entities/FcmDeviceToken" },
+      "description": "Registered FCM Web Push tokens per user device."
+    },
+    "/userNotifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/UserNotification" },
+      "description": "Push & real-time notification records."
+    },
+    "/ecosystemConfig/{configId}": {
+      "schema": { "$ref": "#/entities/EcosystemConfig" },
+      "description": "Owner-managed companion app integration configuration for Meta-style cross-app recognition."
+    },
+    "/ecosystemLinks/{userId}": {
+      "schema": { "$ref": "#/entities/EcosystemUserLink" },
+      "description": "Per-user Meta-style Accounts Center link to the companion entertainment & chat app."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "سوقك - السوق الموريتاني",
+  "description": "منصة سوقك الموريتانية للبيع والشراء والمبادلات والدفع عبر بنكيلي وسداد.",
+  "requestFramePermissions": ["camera", "microphone", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

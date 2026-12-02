@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>منصة نتبادلو للإعلانات والمبادلات - موريتانيا</title>
+    <style>
+        :root {
+            --primary: #3b110e;
+            --primary-hover: #5a1a16;
+            --accent: #ffc107;
+            --bg-color: #f4f4f9;
+            --card-bg: #fff;
+            --text-color: #333;
+            --border-color: #ccc;
+        }
+        body { font-family: Tahoma, Arial, sans-serif; background: var(--bg-color); margin: 0; padding: 0; direction: rtl; color: var(--text-color); padding-bottom: 95px; }
+        
+        /* شريط العنوان العلوي */
+        .header { background: var(--primary); color: var(--accent); padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 5px rgba(0,0,0,0.15); }
+        .header-title { font-size: 20px; font-weight: bold; color: var(--accent); display: flex; align-items: center; gap: 8px; }
+        .header-phone-badge { background: var(--accent); color: var(--primary); padding: 6px 12px; border-radius: 20px; font-weight: bold; font-size: 14px; }
+        
+        .container { padding: 15px; max-width: 650px; margin: 0 auto; }
+        .card { background: var(--card-bg); padding: 18px; margin-bottom: 18px; border-radius: 12px; box-shadow: 0 3px 8px rgba(0,0,0,0.08); }
+        
+        input, select, textarea { width: 100%; padding: 14px; margin-top: 8px; margin-bottom: 16px; border: 2px solid var(--border-color); border-radius: 8px; box-sizing: border-box; font-size: 16px; background: #fff; }
+        input:focus, select:focus, textarea:focus { border-color: var(--primary); outline: none; }
+        button { background: var(--primary); color: var(--accent); border: none; padding: 16px; width: 100%; border-radius: 8px; font-weight: bold; font-size: 17px; cursor: pointer; transition: background 0.2s; }
+        button:hover { background: var(--primary-hover); }
+        .info-box { background: #fff3cd; color: #856404; padding: 15px; border-radius: 8px; margin-bottom: 18px; font-size: 15px; text-align: center; border: 1px solid #ffeeba; }
+        
+        /* شريط التنقل السفلي الاحترافي */
+        .nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #ddd; display: flex; justify-content: space-around; align-items: center; padding: 6px 0; z-index: 100; box-shadow: 0 -2px 10px rgba(0,0,0,0.08); }
+        .nav-btn { background: none; border: none; color: #666; font-size: 11px; font-weight: bold; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 8px; }
+        .nav-btn.active { color: var(--primary); }
+        .nav-btn span.icon { font-size: 18px; }
+        
+        /* زر الإضافة الدائري العائم في المنتصف */
+        .nav-add-btn { background: var(--primary); color: var(--accent); width: 48px; height: 48px; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 26px; font-weight: bold; border: none; box-shadow: 0 4px 10px rgba(59,17,14,0.4); cursor: pointer; margin-top: -15px; }
+
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        /* الأقسام السريعة البارزة */
+        .quick-cats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 15px; }
+        .cat-box { background: #fff; border: 2px solid #e9ecef; border-radius: 12px; padding: 12px 5px; text-align: center; cursor: pointer; font-size: 13px; font-weight: bold; box-shadow: 0 2px 5px rgba(0,0,0,0.03); }
+        .cat-box:hover { border-color: var(--primary); background: #fdf8f7; }
+
+        /* تصميم المربعات الكبيرة والأنيقة للإعلانات */
+        .ads-grid { display: grid; grid-template-columns: 1fr; gap: 16px; margin-top: 15px; }
+        .ad-card-square { border: 2px solid #e2e2e2; border-radius: 12px; overflow: hidden; background: #fff; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+        .media-square-container {
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            max-height: 480px;
+            background: #000;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .media-square-container img, .media-square-container video { width: 100%; height: 100%; object-fit: cover; }
+        .ad-details { padding: 15px; }
+        .wa-btn { background: #fae1dd; color: #721c24; text-decoration: none; padding: 12px 18px; border-radius: 8px; display: block; font-size: 14px; font-weight: bold; margin-top: 12px; text-align: center; border: 1px solid #f5c6cb; }
+
+        /* الملف الشخصي */
+        .profile-stat-box { background: #f8f9fa; border: 2px solid #e9ecef; border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+        .badge-active { background: #28a745; color: white; padding: 4px 10px; border-radius: 6px; font-size: 13px; font-weight: bold; }
+
+        .encrypted-reply-btn {
+            background: #e9ecef; color: #495057; border: 1px dashed #6c757d;
+            padding: 10px; border-radius: 6px; width: 100%; font-size: 13px; font-weight: bold;
+            cursor: pointer; margin-top: 8px; text-align: center;
+        }
+        .reply-content-box { display: none; background: #e9f7ef; border: 1px solid #d4edda; color: #155724; padding: 12px; border-radius: 6px; margin-top: 8px; font-size: 14px; }
+
+        #auth-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(59, 17, 14, 0.96); z-index: 999;
+            display: flex; justify-content: center; align-items: center; padding: 20px;
+        }
+        .auth-card { background: #fff; width: 100%; max-width: 420px; padding: 25px; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.35); text-align: center; }
+    </style>
+</head>
+<body>
+
+    <!-- نافذة تسجيل الدخول برقم الهاتف وكلمة المرور -->
+    <div id="auth-overlay">
+        <div class="auth-card">
+            <h2 style="color: var(--primary); margin-top: 0;">🔐 منصة نتبادلو - تسجيل الدخول</h2>
+            <p style="font-size: 14px; color: #666;">أدخل رقم هاتفك وكلمة المرور الخاصة بك للمتابعة:</p>
+            <form onsubmit="handleAuth(event)">
+                <label style="text-align: right; display: block; font-weight: bold;">رقم الهاتف:</label>
+                <input type="tel" id="auth-phone" placeholder="47342496" required>
+                <label style="text-align: right; display: block; font-weight: bold;">كلمة المرور:</label>
+                <input type="password" id="auth-pass" placeholder="أدخل كلمة المرور" required>
+                <button type="submit">تسجيل الدخول / إنشاء حساب</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- شريط العنوان العلوي -->
+    <div class="header">
+        <div class="header-title">🔄 نتبادلو</div>
+        <div class="header-phone-badge">47342496</div>
+    </div>
+
+    <div class="container" id="main-app-container" style="display: none;">
+
+        <!-- 1. التبويب الرئيسي -->
+        <div id="tab-home" class="tab-content active">
+            <div class="quick-cats">
+                <div class="cat-box" onclick="filterByCategory('السيارات')">🚗 السيارات</div>
+                <div class="cat-box" onclick="filterByCategory('الأراضي')">🏞️ الأراضي</div>
+                <div class="cat-box" onclick="filterByCategory('الهواتف')">📱 الهواتف</div>
+                <div class="cat-box" onclick="filterByCategory('المبادلات')">🔄 المبادلات</div>
+            </div>
+
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 10px;">
+                    <h3 style="margin:0;">أحدث المعروضات والتبديلات</h3>
+                    <span style="color:#d9534f; font-weight:bold; cursor:pointer; font-size:14px;" onclick="resetFilter()">عرض الكل</span>
+                </div>
+                <input type="text" id="search-box" onkeyup="filterAds()" placeholder="ابحث في الإعلانات والمبادلات...">
+                <div id="ads-list" class="ads-grid">جاري تحميل المحتوى والإعلانات...</div>
+            </div>
+        </div>
+
+        <!-- 2. نشر إعلان -->
+        <div id="tab-add" class="tab-content">
+            <div class="card">
+                <h3>➕ نشر إعلان أو محتوى جديد</h3>
+                <form onsubmit="postNewAd(event)">
+                    <label style="font-weight: bold;">عنوان الإعلان:</label>
+                    <input type="text" id="ad-title" placeholder="مثال: تويوتا هايلوكس موديل 2022" required>
+                    
+                    <label style="font-weight: bold;">القسم / الفئة:</label>
+                    <select id="ad-cat">
+                        <option value="السيارات">السيارات</option>
+                        <option value="الأراضي">الأراضي</option>
+                        <option value="المنازل">المنازل</option>
+                        <option value="الهواتف">الهواتف</option>
+                        <option value="أجهزة الكمبيوتر">أجهزة الكمبيوتر</option>
+                        <option value="الجواهر">الجواهر</option>
+                        <option value="الأزياء">الأزياء</option>
+                        <option value="المبادلات">المبادلات</option>
+                    </select>
+
+                    <label style="font-weight: bold;">السعر أو القيمة بالعملة المحلية (MRU):</label>
+                    <input type="number" id="ad-price" placeholder="مثال: 128336" required>
+
+                    <label style="font-weight: bold;">التفاصيل والمواصفات:</label>
+                    <textarea id="ad-desc" rows="4" placeholder="اكتب تفاصيل الإعلان هنا..." required></textarea>
+
+                    <label style="font-weight: bold;">إرفاق صورة حقيقية:</label>
+                    <input type="file" id="ad-media" accept="image/*,video/*">
+
+                    <button type="submit">نشر الإعلان فوراً</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- 3. باقات الترقية والشحن -->
+        <div id="tab-pay" class="tab-content">
+            <div class="card">
+                <h3>💳 شحن وترقية الإعلانات (الباقات)</h3>
+                <div class="info-box">
+                    الرقم الرسمي للتحويل (Bankily / Sedad):<br>
+                    <b style="font-size: 20px; color: #000;">47342496</b>
+                </div>
+
+                <form onsubmit="submitUpgrade(event)">
+                    <label style="font-weight: bold;">اختر باقة الترقية:</label>
+                    <select id="pkg-name">
+                        <option value="أسبوع - 50 MRU">باقة أسبوع - 50 أوقية جديدة (MRU)</option>
+                        <option value="شهر - 250 MRU">باقة شهر - 250 أوقية جديدة (MRU)</option>
+                        <option value="شهران - 500 MRU">باقة شهران - 500 أوقية جديدة (MRU)</option>
+                        <option value="4 أشهر - 1000 MRU">باقة 4 أشهر - 1000 أوقية جديدة (MRU)</option>
+                        <option value="سنة - 2500 MRU">باقة سنة كاملة - 2500 أوقية جديدة (MRU)</option>
+                    </select>
+
+                    <label style="font-weight: bold;">رقم هاتف المحول:</label>
+                    <input type="tel" id="up-phone" placeholder="47342496" required>
+
+                    <label style="font-weight: bold;">إرفاق صورة إيصال الدفع (Screenshot):</label>
+                    <input type="file" id="up-img" accept="image/*" required>
+
+                    <button type="submit">إرسال إيصال الدفع إلى المشرف</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- 4. الطلبات والدعم والاستفسارات -->
+        <div id="tab-support" class="tab-content">
+            <div class="card">
+                <h3>📋 سجل الطلبات والدعم الفني</h3>
+                <div class="info-box">هنا يمكنك متابعة حالة طلباتك واستفساراتك مع ردود المشرف المشفرة.</div>
+                
+                <form onsubmit="submitSupport(event)" style="margin-bottom: 20px; border-bottom: 2px solid #eee; padding-bottom: 15px;">
+                    <h4 style="margin: 0 0 10px 0;">تقديم استفسار أو شكوى جديدة</h4>
+                    <input type="tel" id="sup-phone" placeholder="رقم هاتفك (47342496)" required>
+                    <select id="sup-type">
+                        <option value="استفسار عام">استفسار عام</option>
+                        <option value="مشكلة تقنية">مشكلة تقنية</option>
+                        <option value="تعديل مبلغ">تعديل مبلغ</option>
+                    </select>
+                    <textarea id="sup-msg" rows="3" placeholder="اكتب استفسارك هنا..." required></textarea>
+                    <button type="submit">إرسال الاستفسار للمشرف</button>
+                </form>
+
+                <div id="my-orders-list">جاري تحميل سجل الطلبات...</div>
+            </div>
+        </div>
+
+        <!-- 5. الملف الشخصي وحالة الحساب -->
+        <div id="tab-profile" class="tab-content">
+            <div class="card">
+                <h3>👤 الملف الشخصي وحالة الحساب</h3>
+                
+                <div class="profile-stat-box">
+                    <p style="margin: 4px 0;"><b>📱 رقم الهاتف:</b> <span id="prof-phone">--</span></p>
+                    <p style="margin: 4px 0;"><b>حالة الحساب:</b> <span class="badge-active">مفعل ومحمي بكلمة مرور</span></p>
+                </div>
+
+                <div class="profile-stat-box" style="border-color: #ffeeba; background: #fffdf5;">
+                    <h4 style="margin: 0 0 8px 0; color: #856404;">🎁 التجربة المجانية (Free Trial)</h4>
+                    <p style="margin: 4px 0; font-size: 14px;"><b>الحالة:</b> مفعلة تلقائياً (7 أيام)</p>
+                </div>
+
+                <div class="profile-stat-box" style="border-color: #b8daff; background: #f0f7ff;">
+                    <h4 style="margin: 0 0 8px 0; color: #004085;">⭐ حالة الترقية والتفعيل</h4>
+                    <p style="margin: 4px 0; font-size: 14px;"><b>الباقة الحالية:</b> <span id="prof-pkg">باقة مجانية</span></p>
+                    <p style="margin: 4px 0; font-size: 14px;"><b>تاريخ التفعيل:</b> <span id="prof-start">--</span></p>
+                    <p style="margin: 4px 0; font-size: 14px;"><b>الأيام المتبقية:</b> <b id="prof-days" style="color: #0056b3;">7 أيام تجريبية</b></p>
+                </div>
+                
+                <button onclick="logoutUser()" style="background: #dc3545; margin-top: 15px;">🚪 تسجيل الخروج</button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- شريط التنقل السفلي المطابق للصورة تماماً -->
+    <div class="nav" id="main-nav-bar" style="display: none;">
+        <button class="nav-btn" onclick="switchTab('tab-profile', this); loadProfileData();">
+            <span class="icon">👤</span>
+            <span>حسابي</span>
+        </button>
+        
+        <button class="nav-btn" onclick="switchTab('tab-support', this); loadMyOrders();">
+            <span class="icon">📋</span>
+            <span>الطلبات</span>
+        </button>
+        
+        <button class="nav-add-btn" onclick="switchTab('tab-add', this)">+</button>
+        
+        <button class="nav-btn" onclick="switchTab('tab-pay', this)">
+            <span class="icon">👑</span>
+            <span>الباقات</span>
+        </button>
+        
+        <button class="nav-btn active" onclick="switchTab('tab-home', this)">
+            <span class="icon">🏠</span>
+            <span>الرئيسية</span>
+        </button>
+    </div>
+
+    <script>
+        const initialAds = [
+            { id: 1, title: 'تويوتا هايلوكس موديل 2022 بحالة ممتازة للتبديل', cat: 'السيارات', price: '128336', phone: '47342496', desc: 'سيارة جبارة بحالة الوكالة مستعدة للمبادلة أو البيع.', media: 'https://images.unsplash.com/photo-1552519507-da3b142c6e3d?w=600&auto=format&fit=crop' },
+            { id: 2, title: 'قطعة أرض في تفرغ زينة على asphalt', cat: 'الأراضي', price: '450000', phone: '47342496', desc: 'موقع ممتاز جداً ومستوي جاهز للبناء.', media: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=600&auto=format&fit=crop' }
+        ];
+
+        let currentLoggedInPhone = "";
+
+        window.onload = () => {
+            const savedSession = localStorage.getItem('netbadlo_current_user');
+            if(savedSession) {
+                currentLoggedInPhone = savedSession;
+                openApp();
+            }
+        };
+
+        function handleAuth(e) {
+            e.preventDefault();
+            const phone = document.getElementById('auth-phone').value.trim();
+            const pass = document.getElementById('auth-pass').value.trim();
+
+            if(!phone || phone.length < 8) { alert('⚠️ أدخل رقم هاتف صحيح'); return; }
+            if(!pass) { alert('⚠️ أدخل كلمة المرور'); return; }
+
+            let users = {};
+            try { users = JSON.parse(localStorage.getItem('netbadlo_users_db') || '{}'); } catch(e) {}
+
+            if(users[phone]) {
+                if(users[phone] === pass) {
+                    currentLoggedInPhone = phone;
+                    localStorage.setItem('netbadlo_current_user', phone);
+                    openApp();
+                } else { alert('❌ كلمة المرور غير صحيحة'); }
+            } else {
+                users[phone] = pass;
+                localStorage.setItem('netbadlo_users_db', JSON.stringify(users));
+                currentLoggedInPhone = phone;
+                localStorage.setItem('netbadlo_current_user', phone);
+                openApp();
+            }
+        }
+
+        function openApp() {
+            document.getElementById('auth-overlay').style.display = 'none';
+            document.getElementById('main-app-container').style.display = 'block';
+            document.getElementById('main-nav-bar').style.display = 'flex';
+            renderAds();
+        }
+
+        function switchTab(tabId, btn) {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            if(btn && btn.classList.contains('nav-btn')) btn.classList.add('active');
+        }
+
+        function filterByCategory(catName) {
+            document.getElementById('search-box').value = catName;
+            renderAds();
+        }
+
+        function resetFilter() {
+            document.getElementById('search-box').value = '';
+            renderAds();
+        }
+
+        function renderAds() {
+            let ads = [];
+            try { ads = JSON.parse(localStorage.getItem('netbadlo_ads') || '[]'); } catch(e) {}
+            if (ads.length === 0) ads = initialAds;
+
+            const searchQuery = document.getElementById('search-box').value.toLowerCase();
+
+            const filtered = ads.filter(a => {
+                return a.title.toLowerCase().includes(searchQuery) || a.desc.toLowerCase().includes(searchQuery) || a.cat.toLowerCase().includes(searchQuery);
+            });
+
+            const container = document.getElementById('ads-list');
+            if (filtered.length === 0) {
+                container.innerHTML = '<p style="text-align:center; color:#777; font-size:15px; padding: 20px;">لا توجد إعلانات مطابقة.</p>';
+                return;
+            }
+
+            container.innerHTML = filtered.map(a => `
+                <div class="ad-card-square">
+                    ${a.media ? `
+                        <div class="media-square-container">
+                            ${a.media.startsWith('data:video') ? `<video src="${a.media}" controls autoplay muted loop></video>` : `<img src="${a.media}" alt="${a.title}">`}
+                        </div>
+                    ` : ''}
+                    <div class="ad-details">
+                        <div style="font-weight:bold; font-size:16px; margin-bottom: 6px;">${a.title}</div>
+                        <div style="font-weight:bold; font-size:17px; color:#d9534f; margin-bottom: 8px;">MRU ${a.price}</div>
+                        <p style="font-size:14px; color:#555; margin:0 0 10px 0;">${a.desc}</p>
+                        <a class="wa-btn" href="https://wa.me/222${a.phone}?text=${encodeURIComponent('أهلاً، أنا مهتم بإعلانك: ' + a.title)}" target="_blank">
+                            📞 تواصل عبر بنكيلي/الهاتف: ${a.phone}
+                        </a>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function postNewAd(e) {
+            e.preventDefault();
+            const mediaInput = document.getElementById('ad-media');
+
+            const saveAdData = (mediaUrl = '') => {
+                const newAd = {
+                    id: Date.now(),
+                    title: document.getElementById('ad-title').value,
+                    cat: document.getElementById('ad-cat').value,
+                    price: document.getElementById('ad-price').value,
+                    phone: currentLoggedInPhone,
+                    desc: document.getElementById('ad-desc').value,
+                    media: mediaUrl
+                };
+
+                let ads = [];
+                try { ads = JSON.parse(localStorage.getItem('netbadlo_ads') || '[]'); } catch(e) {}
+                if (ads.length === 0) ads = [...initialAds];
+                ads.unshift(newAd);
+                localStorage.setItem('netbadlo_ads', JSON.stringify(ads));
+
+                alert('✅ تم نشر الإعلان بنجاح بالعملة المحلية (MRU)!');
+                e.target.reset();
+                switchTab('tab-home', document.querySelectorAll('.nav-btn')[4]);
+                renderAds();
+            };
+
+            if (mediaInput.files && mediaInput.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(evt) { saveAdData(evt.target.result); };
+                reader.readAsDataURL(mediaInput.files[0]);
+            } else { saveAdData(''); }
+        }
+
+        function submitUpgrade(e) {
+            e.preventDefault();
+            const phone = document.getElementById('up-phone').value;
+            const pkg = document.getElementById('pkg-name').value;
+            const fileInput = document.getElementById('up-img');
+
+            if (fileInput.files && fileInput.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(evt) {
+                    const order = {
+                        id: Date.now(),
+                        phone: phone,
+                        userPhone: currentLoggedInPhone,
+                        type: `ترقية (${pkg})`,
+                        msg: 'تم إرفاق إيصال الدفع بالعملة المحلية (MRU)',
+                        image: evt.target.result,
+                        date: new Date().toLocaleString(),
+                        status: 'قيد المعالجة ⏳'
+                    };
+
+                    let orders = [];
+                    try { orders = JSON.parse(localStorage.getItem('netbadlo_orders') || '[]'); } catch(err) {}
+                    orders.unshift(order);
+                    localStorage.setItem('netbadlo_orders', JSON.stringify(orders));
+
+                    alert('✅ تم إرسال إيصال الترقية إلى لوحة المشرف بنجاح.\n\n⏳ طلبك قيد المعالجة. من المحتمل أن يتم الرد عليك في أقل من 24 ساعة فقط.');
+                    e.target.reset();
+                    switchTab('tab-support', document.querySelectorAll('.nav-btn')[1]);
+                    loadMyOrders();
+                };
+                reader.readAsDataURL(fileInput.files[0]);
+            }
+        }
+
+        function submitSupport(e) {
+            e.preventDefault();
+            const phone = document.getElementById('sup-phone').value;
+            const type = document.getElementById('sup-type').value;
+            const msg = document.getElementById('sup-msg').value;
+
+            const order = {
+                id: Date.now(),
+                phone: phone,
+                userPhone: currentLoggedInPhone,
+                type: `استفسار: ${type}`,
+                msg: msg,
+                date: new Date().toLocaleString(),
+                status: 'قيد المعالجة ⏳'
+            };
+
+            let orders = [];
+            try { orders = JSON.parse(localStorage.getItem('netbadlo_orders') || '[]'); } catch(err) {}
+            orders.unshift(order);
+            localStorage.setItem('netbadlo_orders', JSON.stringify(orders));
+
+            alert('✅ تم إرسال استفسارك إلى لوحة المشرف بنجاح.\n\n⏳ طلبك قيد المعالجة. من المحتمل أن يتم الرد عليك في أقل من 24 ساعة فقط.');
+            e.target.reset();
+            loadMyOrders();
+        }
+
+        function loadMyOrders() {
+            let orders = [];
+            try { orders = JSON.parse(localStorage.getItem('netbadlo_orders') || '[]'); } catch(e) {}
+            
+            const myOrders = orders.filter(o => o.userPhone === currentLoggedInPhone || o.phone === currentLoggedInPhone);
+            const container = document.getElementById('my-orders-list');
+
+            if (myOrders.length === 0) {
+                container.innerHTML = '<p style="text-align:center; color:#777; font-size:14px; padding: 15px;">ليس لديك أي طلبات أو استفسارات سابقة.</p>';
+                return;
+            }
+
+            container.innerHTML = myOrders.map((o, idx) => `
+                <div style="background:#fff; border:2px solid #e0e0e0; padding:12px; border-radius:8px; margin-bottom:10px; font-size:14px;">
+                    <div style="display:flex; justify-content:space-between; font-weight:bold; margin-bottom:4px;">
+                        <span>${o.type}</span>
+                        <span style="color:#856404; background:#fff3cd; padding:2px 8px; border-radius:4px; font-size:12px;">${o.status}</span>
+                    </div>
+                    <div style="color:#555;">التفاصيل: ${o.msg || 'إيصال ترقية مرفق'}</div>
+                    <div style="font-size:11px; color:#888; margin-top:4px;">التاريخ: ${o.date}</div>
+
+                    ${o.adminReply ? `
+                        <div class="encrypted-reply-btn" onclick="toggleReply(${idx})">
+                            🔐 هناك رد جديد من المشرف (اضغط لإظهار الرسالة الكاملة)
+                        </div>
+                        <div id="reply-box-${idx}" class="reply-content-box">
+                            <b>💬 رد المشرف:</b><br>${o.adminReply}
+                        </div>
+                    ` : ''}
+                </div>
+            `).join('');
+        }
+
+        function loadProfileData() {
+            document.getElementById('prof-phone').innerText = currentLoggedInPhone;
+
+            let orders = [];
+            try { orders = JSON.parse(localStorage.getItem('netbadlo_orders') || '[]'); } catch(e) {}
+            
+            const approvedUpgrade = orders.find(o => (o.userPhone === currentLoggedInPhone || o.phone === currentLoggedInPhone) && o.status.includes('مقبول'));
+
+            if(approvedUpgrade) {
+                document.getElementById('prof-pkg').innerText = approvedUpgrade.type;
+                document.getElementById('prof-days').innerText = 'نشطة حالياً';
+            } else {
+                document.getElementById('prof-pkg').innerText = 'باقة مجانية / التجربة المجانية';
+                document.getElementById('prof-days').innerText = '7 أيام تجريبية';
+            }
+        }
+
+        function toggleReply(idx) {
+            const box = document.getElementById(`reply-box-${idx}`);
+            box.style.display = (box.style.display === 'block') ? 'none' : 'block';
+        }
+
+        function logoutUser() {
+            if(confirm('هل أنت متأكد من تسجيل الخروج؟')) {
+                localStorage.removeItem('netbadlo_current_user');
+                location.reload();
+            }
+        }
+    </script>
+</body>
+</html>

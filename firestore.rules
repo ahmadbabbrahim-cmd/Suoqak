@@ -1,0 +1,946 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Connection check document (no PII)
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // --- Reusable Security Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email == 'ahmadbabbrahim@gmail.com';
+    }
+
+    // Legacy and code-based admin collections are permanently disabled (Owner-only access)
+    match /admins/{adminId} {
+      allow read, write: if false;
+    }
+
+    match /controlAdmins/{adminId} {
+      allow read, write: if false;
+    }
+
+    function isMauritanianPhone(phone) {
+      return phone is string && phone.size() == 8 && phone.matches('^[234][0-9]{7}$');
+    }
+
+    function isOptionalMauritanianPhone(phone) {
+      return phone is string && (phone == '' || isMauritanianPhone(phone));
+    }
+
+    function isNotBannedUser(uid) {
+      return !exists(/databases/$(database)/documents/users/$(uid)) ||
+        !('isBanned' in get(/databases/$(database)/documents/users/$(uid)).data) ||
+        get(/databases/$(database)/documents/users/$(uid)).data.isBanned != true;
+    }
+
+    // --- User Profile Validation Blueprint ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'phone', 'displayName', 'city', 'activePackage', 'trialStartAt', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'phone', 'displayName', 'wilaya', 'city', 'avatarUrl', 'activePackage', 'trialStartAt', 'packageActivatedAt', 'isBanned', 'banReason', 'bannedAt', 'bannedBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        isOptionalMauritanianPhone(data.phone) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        (!('wilaya' in data) || (data.wilaya is string && data.wilaya.size() >= 1 && data.wilaya.size() <= 60)) &&
+        data.city is string && data.city.size() >= 1 && data.city.size() <= 60 &&
+        (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 180000)) &&
+        data.activePackage in ['مجانية', 'أسبوع - 38 MRU', 'شهر - 190 MRU', 'شهران - 380 MRU', '4 أشهر - 760 MRU', 'سنة - 1900 MRU', 'أسبوع - 50 MRU', 'شهر - 250 MRU', 'شهران - 500 MRU', '4 أشهر - 1000 MRU', 'سنة - 2500 MRU'] &&
+        data.trialStartAt is timestamp &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        (!('packageActivatedAt' in data) || data.packageActivatedAt is timestamp) &&
+        (!('isBanned' in data) || data.isBanned is bool) &&
+        (!('banReason' in data) || (data.banReason is string && data.banReason.size() <= 300)) &&
+        (!('bannedAt' in data) || data.bannedAt is timestamp) &&
+        (!('bannedBy' in data) || isValidId(data.bannedBy));
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().activePackage == 'مجانية' &&
+        !('packageActivatedAt' in incoming()) &&
+        !('isBanned' in incoming()) &&
+        !('banReason' in incoming()) &&
+        !('bannedAt' in incoming()) &&
+        !('bannedBy' in incoming()) &&
+        incoming().trialStartAt == request.time &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().trialStartAt == existing().trialStartAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isOwner(userId) &&
+            isNotBannedUser(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['phone', 'displayName', 'wilaya', 'city', 'avatarUrl', 'updatedAt'])
+          ) ||
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['activePackage', 'packageActivatedAt', 'isBanned', 'banReason', 'bannedAt', 'bannedBy', 'updatedAt']) &&
+            (!('isBanned' in incoming()) || incoming().isBanned != true || !isOwner(userId)) &&
+            (!('bannedBy' in incoming()) || incoming().bannedBy == request.auth.uid) &&
+            (!('bannedAt' in incoming()) || incoming().bannedAt == request.time || ('bannedAt' in existing() && incoming().bannedAt == existing().bannedAt))
+          )
+        );
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    // --- Public Seller Storefront Profile (No PII, location protected in private mode) ---
+    function isValidSellerPublicProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'wilaya', 'city', 'isPublic', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'wilaya', 'city', 'avatarUrl', 'isPublic', 'isBanned', 'locationPrivate', 'isVerifiedBlue', 'verifiedAt', 'searchDemandCount', 'e2eePublicKey', 'e2eeKeyId', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.wilaya is string && data.wilaya.size() >= 1 && data.wilaya.size() <= 60 &&
+        data.city is string && data.city.size() >= 1 && data.city.size() <= 60 &&
+        (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 180000)) &&
+        data.isPublic is bool &&
+        (!('isBanned' in data) || data.isBanned is bool) &&
+        (!('locationPrivate' in data) || data.locationPrivate is bool) &&
+        (!('isVerifiedBlue' in data) || data.isVerifiedBlue is bool) &&
+        (!('verifiedAt' in data) || data.verifiedAt is timestamp) &&
+        (!('searchDemandCount' in data) || (data.searchDemandCount is int && data.searchDemandCount >= 0 && data.searchDemandCount <= 10000000)) &&
+        (!('e2eePublicKey' in data) || (data.e2eePublicKey is string && data.e2eePublicKey.size() >= 10 && data.e2eePublicKey.size() <= 512)) &&
+        (!('e2eeKeyId' in data) || (data.e2eeKeyId is string && data.e2eeKeyId.size() >= 4 && data.e2eeKeyId.size() <= 64)) &&
+        data.updatedAt is timestamp;
+    }
+
+    match /sellers/{sellerId} {
+      allow get: if isValidId(sellerId) && (existing().isPublic == true || isOwner(sellerId) || isAdmin());
+      allow list: if resource.data.isPublic == true || (isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin()));
+
+      allow create: if isValidId(sellerId) &&
+        isOwner(sellerId) &&
+        isNotBannedUser(sellerId) &&
+        isValidSellerPublicProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().isPublic == true &&
+        !('isBanned' in incoming()) &&
+        (!('isVerifiedBlue' in incoming()) || isAdmin()) &&
+        (!('verifiedAt' in incoming()) || isAdmin()) &&
+        !('searchDemandCount' in incoming()) &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(sellerId) &&
+        isValidSellerPublicProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isOwner(sellerId) &&
+            isNotBannedUser(sellerId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'wilaya', 'city', 'avatarUrl', 'isPublic', 'locationPrivate', 'e2eePublicKey', 'e2eeKeyId', 'updatedAt'])
+          ) ||
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['isVerifiedBlue', 'verifiedAt', 'searchDemandCount', 'isBanned', 'isPublic', 'updatedAt'])
+          ) ||
+          (
+            isAdmin() &&
+            isOwner(sellerId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'wilaya', 'city', 'avatarUrl', 'isPublic', 'locationPrivate', 'e2eePublicKey', 'e2eeKeyId', 'isVerifiedBlue', 'verifiedAt', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(sellerId) && isOwner(sellerId);
+    }
+
+    // --- Daily Ad Publishing Quota (Max 3 Ads Per User Per UTC Day) ---
+    function todayUtcKey() {
+      return string(request.time.year()) + '_' + string(request.time.month()) + '_' + string(request.time.day());
+    }
+
+    function dailyAdQuotaId(uid) {
+      return uid + '_' + todayUtcKey();
+    }
+
+    function dailyAdQuotaPath(uid) {
+      return /databases/$(database)/documents/dailyAdQuotas/$(dailyAdQuotaId(uid));
+    }
+
+    function isValidDailyAdQuota(data) {
+      return data.keys().hasAll(['uid', 'dayKey', 'count', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'dayKey', 'count', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.dayKey is string &&
+        data.dayKey.size() >= 6 &&
+        data.dayKey.size() <= 16 &&
+        data.dayKey.matches('^[0-9]{4}_[0-9]{1,2}_[0-9]{1,2}$') &&
+        data.count is int &&
+        data.count >= 1 &&
+        data.count <= 3 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /dailyAdQuotas/{quotaId} {
+      allow get: if isValidId(quotaId) &&
+        isSignedIn() &&
+        (resource == null || existing().uid == request.auth.uid || isAdmin());
+
+      allow list: if false;
+
+      allow create: if isValidId(quotaId) &&
+        isSignedIn() &&
+        isValidDailyAdQuota(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().dayKey == todayUtcKey() &&
+        quotaId == dailyAdQuotaId(request.auth.uid) &&
+        incoming().count == 1 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(quotaId) &&
+        isSignedIn() &&
+        isValidDailyAdQuota(incoming()) &&
+        existing().uid == request.auth.uid &&
+        incoming().uid == existing().uid &&
+        incoming().dayKey == existing().dayKey &&
+        incoming().dayKey == todayUtcKey() &&
+        quotaId == dailyAdQuotaId(request.auth.uid) &&
+        existing().count >= 1 &&
+        existing().count < 3 &&
+        incoming().count == existing().count + 1 &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['count', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // --- Marketplace Ad Validation Blueprint ---
+    function isValidMarketplaceAd(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'category', 'listingType', 'city', 'price', 'description', 'status', 'isPublic', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'sellerName', 'sellerPhone', 'title', 'category', 'listingType', 'condition', 'wilaya', 'city', 'price', 'description', 'mediaUrl', 'mediaType', 'isPromoted', 'status', 'isPublic', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        (!('sellerName' in data) || (data.sellerName is string && data.sellerName.size() >= 1 && data.sellerName.size() <= 80)) &&
+        (!('sellerPhone' in data) || isMauritanianPhone(data.sellerPhone)) &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 140 &&
+        data.category in ['السيارات', 'الأراضي', 'المنازل', 'الإلكترونيات', 'المجوهرات', 'الأزياء', 'المبادلات', 'الهواتف', 'أجهزة الكمبيوتر'] &&
+        data.listingType in ['بيع', 'مبادلة', 'بيع أو مبادلة'] &&
+        (!('condition' in data) || data.condition in ['جديد', 'مستعمل']) &&
+        (!('wilaya' in data) || (data.wilaya is string && data.wilaya.size() >= 2 && data.wilaya.size() <= 60)) &&
+        data.city is string && data.city.size() >= 2 && data.city.size() <= 60 &&
+        (data.price is int || data.price is float) && data.price >= 0 && data.price <= 1000000000 &&
+        data.description is string && data.description.size() >= 5 && data.description.size() <= 1500 &&
+        (!('mediaUrl' in data) || (data.mediaUrl is string && data.mediaUrl.size() <= 900000)) &&
+        (!('mediaType' in data) || data.mediaType in ['image', 'video']) &&
+        (!('isPromoted' in data) || data.isPromoted is bool) &&
+        data.status in ['active', 'reserved', 'sold'] &&
+        data.isPublic is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /ads/{adId} {
+      allow get: if isValidId(adId) && (existing().isPublic == true || isOwner(existing().ownerId) || isAdmin());
+      allow list: if resource.data.isPublic == true || (isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin()));
+
+      allow create: if isValidId(adId) &&
+        isSignedIn() &&
+        isNotBannedUser(request.auth.uid) &&
+        isValidMarketplaceAd(incoming()) &&
+        incoming().category in ['السيارات', 'الأراضي', 'المنازل', 'الإلكترونيات', 'المجوهرات', 'الأزياء', 'المبادلات'] &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status == 'active' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(dailyAdQuotaPath(request.auth.uid)) &&
+        getAfter(dailyAdQuotaPath(request.auth.uid)).data.uid == request.auth.uid &&
+        getAfter(dailyAdQuotaPath(request.auth.uid)).data.count >= 1 &&
+        getAfter(dailyAdQuotaPath(request.auth.uid)).data.count <= 3 &&
+        (
+          (
+            !exists(dailyAdQuotaPath(request.auth.uid)) &&
+            getAfter(dailyAdQuotaPath(request.auth.uid)).data.count == 1
+          ) ||
+          (
+            exists(dailyAdQuotaPath(request.auth.uid)) &&
+            getAfter(dailyAdQuotaPath(request.auth.uid)).data.count == get(dailyAdQuotaPath(request.auth.uid)).data.count + 1
+          )
+        );
+
+      allow update: if isValidId(adId) &&
+        isValidMarketplaceAd(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isOwner(existing().ownerId) &&
+            isNotBannedUser(existing().ownerId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'listingType', 'condition', 'wilaya', 'city', 'price', 'description', 'mediaUrl', 'mediaType', 'status', 'isPublic', 'sellerPhone', 'sellerName', 'updatedAt'])
+          ) ||
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'isPublic', 'isPromoted', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(adId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // --- Seller Reviews & Ratings ---
+    function isValidSellerReview(data) {
+      return data.keys().hasAll(['sellerId', 'buyerId', 'buyerName', 'rating', 'comment', 'purchaseVerified', 'isPublic', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['sellerId', 'buyerId', 'buyerName', 'adId', 'adTitle', 'rating', 'comment', 'purchaseVerified', 'isPublic', 'createdAt', 'updatedAt']) &&
+        isValidId(data.sellerId) &&
+        isValidId(data.buyerId) &&
+        data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 80 &&
+        (!('adId' in data) || (data.adId is string && data.adId.size() <= 128)) &&
+        (!('adTitle' in data) || (data.adTitle is string && data.adTitle.size() <= 140)) &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        data.comment is string && data.comment.size() >= 5 && data.comment.size() <= 600 &&
+        data.purchaseVerified is bool &&
+        data.isPublic is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && (existing().isPublic == true || isOwner(existing().buyerId) || isAdmin());
+      allow list: if resource.data.isPublic == true || (isSignedIn() && (resource.data.buyerId == request.auth.uid || isAdmin()));
+
+      allow create: if isValidId(reviewId) &&
+        isSignedIn() &&
+        isNotBannedUser(request.auth.uid) &&
+        isValidSellerReview(incoming()) &&
+        incoming().buyerId == request.auth.uid &&
+        incoming().sellerId != request.auth.uid &&
+        incoming().isPublic == true &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(reviewId) &&
+        isSignedIn() &&
+        isValidSellerReview(incoming()) &&
+        incoming().buyerId == existing().buyerId &&
+        incoming().sellerId == existing().sellerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isOwner(existing().buyerId) &&
+            isNotBannedUser(existing().buyerId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'comment', 'updatedAt'])
+          ) ||
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['isPublic', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(reviewId) && (isOwner(existing().buyerId) || isAdmin());
+    }
+
+    // --- Order & Support Validation Blueprint ---
+    function isValidOrderOrSupport(data) {
+      return data.keys().hasAll(['userId', 'userPhone', 'transferPhone', 'orderKind', 'title', 'message', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'userPhone', 'transferPhone', 'orderKind', 'title', 'packageName', 'message', 'receiptImage', 'status', 'adminReply', 'createdAt', 'updatedAt']) &&
+        isValidId(data.userId) &&
+        isOptionalMauritanianPhone(data.userPhone) &&
+        isMauritanianPhone(data.transferPhone) &&
+        data.orderKind in ['upgrade', 'support'] &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+        (!('packageName' in data) || (data.packageName is string && data.packageName.size() <= 80)) &&
+        data.message is string && data.message.size() >= 3 && data.message.size() <= 1000 &&
+        (!('receiptImage' in data) || (data.receiptImage is string && data.receiptImage.size() <= 650000)) &&
+        data.status in ['pending', 'approved', 'rejected', 'replied'] &&
+        (!('adminReply' in data) || (data.adminReply is string && data.adminReply.size() <= 1500)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && (isOwner(existing().userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(orderId) &&
+        isSignedIn() &&
+        isValidOrderOrSupport(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        !('adminReply' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(orderId) &&
+        isValidOrderOrSupport(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminReply', 'updatedAt']);
+
+      allow delete: if isAdmin();
+    }
+
+    // --- User Reports & Complaints ---
+    function isValidAdReport(data) {
+      return data.keys().hasAll(['reporterId', 'reporterPhone', 'targetType', 'targetId', 'targetTitle', 'reason', 'details', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['reporterId', 'reporterPhone', 'reporterName', 'targetType', 'targetId', 'targetTitle', 'targetOwnerId', 'reason', 'details', 'status', 'adminNote', 'createdAt', 'updatedAt']) &&
+        isValidId(data.reporterId) &&
+        isOptionalMauritanianPhone(data.reporterPhone) &&
+        (!('reporterName' in data) || (data.reporterName is string && data.reporterName.size() >= 1 && data.reporterName.size() <= 80)) &&
+        data.targetType in ['ad', 'seller'] &&
+        isValidId(data.targetId) &&
+        data.targetTitle is string && data.targetTitle.size() >= 1 && data.targetTitle.size() <= 140 &&
+        (!('targetOwnerId' in data) || isValidId(data.targetOwnerId)) &&
+        data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 80 &&
+        data.details is string && data.details.size() >= 5 && data.details.size() <= 1000 &&
+        data.status in ['open', 'reviewing', 'resolved', 'dismissed'] &&
+        (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 1000)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && (existing().reporterId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.reporterId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(reportId) &&
+        isSignedIn() &&
+        isNotBannedUser(request.auth.uid) &&
+        isValidAdReport(incoming()) &&
+        incoming().reporterId == request.auth.uid &&
+        incoming().status == 'open' &&
+        !('adminNote' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(reportId) &&
+        isValidAdReport(incoming()) &&
+        incoming().reporterId == existing().reporterId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    // --- Unique Buyer Search Signals for Blue Badge Eligibility ---
+    function isValidSearchSignal(data) {
+      return data.keys().hasAll(['sellerId', 'viewerId', 'searchTerm', 'createdAt']) &&
+        data.keys().hasOnly(['sellerId', 'viewerId', 'searchTerm', 'createdAt']) &&
+        isValidId(data.sellerId) &&
+        isValidId(data.viewerId) &&
+        data.searchTerm is string && data.searchTerm.size() >= 1 && data.searchTerm.size() <= 80 &&
+        data.createdAt is timestamp;
+    }
+
+    match /searchSignals/{signalId} {
+      allow get: if isValidId(signalId) && isSignedIn() && (resource == null || existing().sellerId == request.auth.uid || existing().viewerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.sellerId == request.auth.uid || resource.data.viewerId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(signalId) &&
+        isSignedIn() &&
+        isValidSearchSignal(incoming()) &&
+        incoming().viewerId == request.auth.uid &&
+        incoming().sellerId != request.auth.uid &&
+        incoming().createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    // --- Private Per-User Saved Favorite Ads ---
+    function isValidFavorite(data) {
+      return data.keys().hasAll(['userId', 'adId', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'adId', 'createdAt']) &&
+        isValidId(data.userId) &&
+        isValidId(data.adId) &&
+        data.createdAt is timestamp;
+    }
+
+    match /favorites/{favoriteId} {
+      allow get: if isValidId(favoriteId) && isSignedIn() && (resource == null || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isValidId(favoriteId) &&
+        isSignedIn() &&
+        isValidFavorite(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        favoriteId == (request.auth.uid + '_' + incoming().adId) &&
+        incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isValidId(favoriteId) && isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    // --- Phone Account Quota (1 account per phone; 2 accounts allowed only for 47342496) ---
+    function maxAccountsForPhone(phone) {
+      return phone == '47342496' ? 2 : 1;
+    }
+
+    function isValidPhoneQuota(data, phone) {
+      return data.keys().hasAll(['phone', 'count', 'slot1Uid', 'updatedAt']) &&
+        data.keys().hasOnly(['phone', 'count', 'slot1Uid', 'slot2Uid', 'updatedAt']) &&
+        isMauritanianPhone(data.phone) &&
+        data.phone == phone &&
+        data.count is int &&
+        data.count >= 1 &&
+        data.count <= maxAccountsForPhone(phone) &&
+        isValidId(data.slot1Uid) &&
+        (!('slot2Uid' in data) || (isValidId(data.slot2Uid) && data.slot2Uid != data.slot1Uid && data.count == 2)) &&
+        (data.count == 1 || 'slot2Uid' in data) &&
+        data.updatedAt is timestamp;
+    }
+
+    match /phoneQuotas/{phone} {
+      allow get: if isMauritanianPhone(phone) &&
+        isSignedIn() &&
+        (resource == null || existing().slot1Uid == request.auth.uid || ('slot2Uid' in existing() && existing().slot2Uid == request.auth.uid) || isAdmin());
+
+      allow list: if false;
+
+      allow create: if isMauritanianPhone(phone) &&
+        isSignedIn() &&
+        isValidPhoneQuota(incoming(), phone) &&
+        incoming().count == 1 &&
+        incoming().slot1Uid == request.auth.uid &&
+        !('slot2Uid' in incoming()) &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isMauritanianPhone(phone) &&
+        isSignedIn() &&
+        isValidPhoneQuota(incoming(), phone) &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            phone == '47342496' &&
+            existing().count == 1 &&
+            !('slot2Uid' in existing()) &&
+            existing().slot1Uid != request.auth.uid &&
+            incoming().count == 2 &&
+            incoming().slot1Uid == existing().slot1Uid &&
+            incoming().slot2Uid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['slot2Uid', 'count', 'updatedAt'])
+          ) ||
+          (
+            existing().count == 2 &&
+            'slot2Uid' in existing() &&
+            incoming().count == 1 &&
+            !('slot2Uid' in incoming()) &&
+            (
+              (existing().slot2Uid == request.auth.uid && incoming().slot1Uid == existing().slot1Uid) ||
+              (existing().slot1Uid == request.auth.uid && incoming().slot1Uid == existing().slot2Uid)
+            )
+          )
+        );
+
+      allow delete: if isMauritanianPhone(phone) &&
+        isSignedIn() &&
+        existing().count == 1 &&
+        existing().slot1Uid == request.auth.uid;
+    }
+
+    // --- Account Security Settings (SMS 2FA), Connected Devices & Account Activity History ---
+    function isValidAccountSecurity(data) {
+      return data.keys().hasAll(['uid', 'twoFactorEnabled', 'twoFactorMethod', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'twoFactorEnabled', 'twoFactorMethod', 'twoFactorPhone', 'twoFactorVerifiedAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.twoFactorEnabled is bool &&
+        data.twoFactorMethod in ['sms'] &&
+        (!('twoFactorPhone' in data) || isMauritanianPhone(data.twoFactorPhone)) &&
+        (!('twoFactorVerifiedAt' in data) || data.twoFactorVerifiedAt is timestamp) &&
+        data.updatedAt is timestamp;
+    }
+
+    match /accountSecurity/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidAccountSecurity(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidAccountSecurity(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['twoFactorEnabled', 'twoFactorMethod', 'twoFactorPhone', 'twoFactorVerifiedAt', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    function isValidConnectedDevice(data) {
+      return data.keys().hasAll(['uid', 'deviceId', 'deviceName', 'platform', 'browser', 'status', 'createdAt', 'lastActiveAt']) &&
+        data.keys().hasOnly(['uid', 'deviceId', 'deviceName', 'platform', 'browser', 'status', 'revokedAt', 'createdAt', 'lastActiveAt']) &&
+        isValidId(data.uid) &&
+        data.deviceId is string && data.deviceId.size() >= 4 && data.deviceId.size() <= 64 && data.deviceId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 100 &&
+        data.platform is string && data.platform.size() >= 1 && data.platform.size() <= 40 &&
+        data.browser is string && data.browser.size() >= 1 && data.browser.size() <= 60 &&
+        data.status in ['active', 'revoked'] &&
+        (!('revokedAt' in data) || data.revokedAt is timestamp) &&
+        data.createdAt is timestamp &&
+        data.lastActiveAt is timestamp;
+    }
+
+    match /connectedDevices/{deviceDocId} {
+      allow get: if isValidId(deviceDocId) &&
+        isSignedIn() &&
+        (resource == null || existing().uid == request.auth.uid);
+
+      allow list: if isSignedIn() &&
+        resource.data.uid == request.auth.uid;
+
+      allow create: if isValidId(deviceDocId) &&
+        isSignedIn() &&
+        isValidConnectedDevice(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        deviceDocId == (request.auth.uid + '_' + incoming().deviceId) &&
+        incoming().status == 'active' &&
+        !('revokedAt' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().lastActiveAt == request.time;
+
+      allow update: if isValidId(deviceDocId) &&
+        isSignedIn() &&
+        isValidConnectedDevice(incoming()) &&
+        existing().uid == request.auth.uid &&
+        incoming().uid == existing().uid &&
+        incoming().deviceId == existing().deviceId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().lastActiveAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['deviceName', 'platform', 'browser', 'status', 'revokedAt', 'lastActiveAt']);
+
+      allow delete: if isValidId(deviceDocId) &&
+        isSignedIn() &&
+        existing().uid == request.auth.uid;
+    }
+
+    function isValidAccountActivity(data) {
+      return data.keys().hasAll(['uid', 'action', 'title', 'deviceLabel', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'action', 'title', 'deviceLabel', 'details', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.action in [
+          'login',
+          'register',
+          'device_connected',
+          'device_revoked',
+          'two_factor_enabled',
+          'two_factor_disabled',
+          'profile_updated',
+          'phone_changed',
+          'password_changed',
+          'ad_published',
+          'data_exported',
+          'companion_linked',
+          'companion_unlinked'
+        ] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.deviceLabel is string && data.deviceLabel.size() >= 1 && data.deviceLabel.size() <= 120 &&
+        (!('details' in data) || (data.details is string && data.details.size() <= 240)) &&
+        data.createdAt is timestamp;
+    }
+
+    match /accountActivities/{activityId} {
+      allow get: if isValidId(activityId) &&
+        isSignedIn() &&
+        (resource == null || existing().uid == request.auth.uid);
+
+      allow list: if isSignedIn() &&
+        resource.data.uid == request.auth.uid;
+
+      allow create: if isValidId(activityId) &&
+        isSignedIn() &&
+        isValidAccountActivity(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isValidId(activityId) &&
+        isSignedIn() &&
+        existing().uid == request.auth.uid;
+    }
+
+    // --- Account & Password Recovery Requests (Owner-only read/manage, strict create-only submission) ---
+    function isValidRecoveryRequest(data) {
+      return data.keys().hasAll(['phone', 'contactMethod', 'accountHint', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['phone', 'contactMethod', 'accountHint', 'status', 'adminNote', 'createdAt', 'updatedAt']) &&
+        isMauritanianPhone(data.phone) &&
+        data.contactMethod is string && data.contactMethod.size() >= 4 && data.contactMethod.size() <= 120 &&
+        data.accountHint is string && data.accountHint.size() >= 3 && data.accountHint.size() <= 300 &&
+        data.status in ['pending', 'reviewing', 'resolved', 'rejected'] &&
+        (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 600)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /recoveryRequests/{requestId} {
+      allow get: if isValidId(requestId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(requestId) &&
+        isValidRecoveryRequest(incoming()) &&
+        incoming().status == 'pending' &&
+        !('adminNote' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(requestId) &&
+        isAdmin() &&
+        isValidRecoveryRequest(incoming()) &&
+        incoming().phone == existing().phone &&
+        incoming().contactMethod == existing().contactMethod &&
+        incoming().accountHint == existing().accountHint &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    // --- Ad Views & Favorite Interactions for Seller Performance Analytics ---
+    function isValidAdEngagement(data) {
+      return data.keys().hasAll(['adId', 'adTitle', 'adOwnerId', 'actorId', 'kind', 'dayKey', 'createdAt']) &&
+        data.keys().hasOnly(['adId', 'adTitle', 'adOwnerId', 'actorId', 'kind', 'dayKey', 'createdAt']) &&
+        isValidId(data.adId) &&
+        data.adTitle is string && data.adTitle.size() >= 1 && data.adTitle.size() <= 140 &&
+        isValidId(data.adOwnerId) &&
+        isValidId(data.actorId) &&
+        data.kind in ['view', 'favorite'] &&
+        data.dayKey is string && data.dayKey.size() == 10 && data.dayKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.createdAt is timestamp;
+    }
+
+    match /adEngagements/{engagementId} {
+      allow get: if isValidId(engagementId) &&
+        isSignedIn() &&
+        (resource == null || existing().adOwnerId == request.auth.uid || existing().actorId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn() &&
+        (resource.data.adOwnerId == request.auth.uid || resource.data.actorId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(engagementId) &&
+        isSignedIn() &&
+        isValidAdEngagement(incoming()) &&
+        incoming().actorId == request.auth.uid &&
+        incoming().adOwnerId != request.auth.uid &&
+        incoming().createdAt == request.time &&
+        (
+          (incoming().kind == 'view' && engagementId == ('view_' + incoming().adId + '_' + request.auth.uid + '_' + incoming().dayKey)) ||
+          (incoming().kind == 'favorite' && engagementId == ('fav_' + incoming().adId + '_' + request.auth.uid))
+        ) &&
+        exists(/databases/$(database)/documents/ads/$(incoming().adId)) &&
+        get(/databases/$(database)/documents/ads/$(incoming().adId)).data.ownerId == incoming().adOwnerId;
+
+      allow update: if false;
+
+      allow delete: if isValidId(engagementId) &&
+        isSignedIn() &&
+        ((existing().kind == 'favorite' && existing().actorId == request.auth.uid) || existing().adOwnerId == request.auth.uid || isAdmin());
+    }
+
+    // --- Firebase Cloud Messaging Device Tokens & Message/Inquiry Notifications ---
+    function isValidFcmToken(data) {
+      return data.keys().hasAll(['userId', 'token', 'platform', 'enabled', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'token', 'platform', 'enabled', 'createdAt', 'updatedAt']) &&
+        isValidId(data.userId) &&
+        data.token is string && data.token.size() >= 1 && data.token.size() <= 1024 &&
+        data.platform in ['web'] &&
+        data.enabled is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /fcmTokens/{tokenId} {
+      allow get: if isValidId(tokenId) &&
+        isSignedIn() &&
+        (resource == null || existing().userId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn() &&
+        (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(tokenId) &&
+        isSignedIn() &&
+        isValidFcmToken(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(tokenId) &&
+        isSignedIn() &&
+        isValidFcmToken(incoming()) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+
+      allow delete: if isValidId(tokenId) &&
+        isSignedIn() &&
+        (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    function isValidUserNotification(data) {
+      return data.keys().hasAll(['recipientId', 'senderId', 'senderName', 'kind', 'title', 'body', 'conversationId', 'isRead', 'createdAt']) &&
+        data.keys().hasOnly(['recipientId', 'senderId', 'senderName', 'kind', 'title', 'body', 'conversationId', 'adId', 'adTitle', 'isRead', 'createdAt']) &&
+        isValidId(data.recipientId) &&
+        isValidId(data.senderId) &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+        data.kind in ['message', 'ad_inquiry'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 400 &&
+        isValidId(data.conversationId) &&
+        (!('adId' in data) || (data.adId is string && data.adId.size() <= 128)) &&
+        (!('adTitle' in data) || (data.adTitle is string && data.adTitle.size() <= 140)) &&
+        data.isRead is bool &&
+        data.createdAt is timestamp;
+    }
+
+    match /userNotifications/{notificationId} {
+      allow get: if isValidId(notificationId) &&
+        isSignedIn() &&
+        (resource == null || existing().recipientId == request.auth.uid || existing().senderId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn() &&
+        (resource.data.recipientId == request.auth.uid || resource.data.senderId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(notificationId) &&
+        isSignedIn() &&
+        isValidUserNotification(incoming()) &&
+        incoming().senderId == request.auth.uid &&
+        incoming().recipientId != request.auth.uid &&
+        incoming().isRead == false &&
+        incoming().createdAt == request.time;
+
+      allow update: if isValidId(notificationId) &&
+        isSignedIn() &&
+        isValidUserNotification(incoming()) &&
+        existing().recipientId == request.auth.uid &&
+        incoming().recipientId == existing().recipientId &&
+        incoming().senderId == existing().senderId &&
+        incoming().kind == existing().kind &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+
+      allow delete: if isValidId(notificationId) &&
+        isSignedIn() &&
+        (existing().recipientId == request.auth.uid || isAdmin());
+    }
+
+    // --- Meta-Style Cross-App Ecosystem Configuration & User Accounts Center Links ---
+    function isSafeHttpUrl(url) {
+      return url is string && url.size() <= 500 && (url.size() == 0 || url.matches('^https?://.+'));
+    }
+
+    function isValidEcosystemConfig(data) {
+      return data.keys().hasAll(['enabled', 'companionAppId', 'companionAppName', 'allowAutoHandoff', 'updatedAt']) &&
+        data.keys().hasOnly(['enabled', 'companionAppId', 'companionAppName', 'companionAppUrl', 'companionTagline', 'allowAutoHandoff', 'updatedBy', 'updatedAt']) &&
+        data.enabled is bool &&
+        data.companionAppId is string && data.companionAppId.size() >= 1 && data.companionAppId.size() <= 64 && data.companionAppId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.companionAppName is string && data.companionAppName.size() >= 1 && data.companionAppName.size() <= 80 &&
+        (!('companionAppUrl' in data) || isSafeHttpUrl(data.companionAppUrl)) &&
+        (!('companionTagline' in data) || (data.companionTagline is string && data.companionTagline.size() <= 160)) &&
+        data.allowAutoHandoff is bool &&
+        (!('updatedBy' in data) || isValidId(data.updatedBy)) &&
+        data.updatedAt is timestamp;
+    }
+
+    match /ecosystemConfig/{configId} {
+      allow get: if isValidId(configId) && (configId == 'companion' || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(configId) &&
+        configId == 'companion' &&
+        isAdmin() &&
+        isValidEcosystemConfig(incoming()) &&
+        (!('updatedBy' in incoming()) || incoming().updatedBy == request.auth.uid) &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(configId) &&
+        configId == 'companion' &&
+        isAdmin() &&
+        isValidEcosystemConfig(incoming()) &&
+        (!('updatedBy' in incoming()) || incoming().updatedBy == request.auth.uid) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['enabled', 'companionAppId', 'companionAppName', 'companionAppUrl', 'companionTagline', 'allowAutoHandoff', 'updatedBy', 'updatedAt']);
+
+      allow delete: if isValidId(configId) && isAdmin();
+    }
+
+    function isValidEcosystemUserLink(data) {
+      return data.keys().hasAll(['uid', 'companionAppId', 'companionAppName', 'linkedVia', 'syncProfile', 'linkedAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'companionAppId', 'companionAppName', 'companionAppUrl', 'companionUid', 'companionDisplayName', 'linkedVia', 'syncProfile', 'linkedAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.companionAppId is string && data.companionAppId.size() >= 1 && data.companionAppId.size() <= 64 && data.companionAppId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.companionAppName is string && data.companionAppName.size() >= 1 && data.companionAppName.size() <= 80 &&
+        (!('companionAppUrl' in data) || isSafeHttpUrl(data.companionAppUrl)) &&
+        (!('companionUid' in data) || (data.companionUid is string && data.companionUid.size() <= 128)) &&
+        (!('companionDisplayName' in data) || (data.companionDisplayName is string && data.companionDisplayName.size() <= 80)) &&
+        data.linkedVia in ['handoff', 'google_sso', 'manual'] &&
+        data.syncProfile is bool &&
+        data.linkedAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /ecosystemLinks/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidEcosystemUserLink(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().linkedAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidEcosystemUserLink(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().linkedAt == existing().linkedAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['companionAppId', 'companionAppName', 'companionAppUrl', 'companionUid', 'companionDisplayName', 'linkedVia', 'syncProfile', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+  }
+}

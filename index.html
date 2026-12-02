@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0A2E6E" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="سوقك" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/soukak-apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/soukak-icon-192.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/soukak-icon-512.png" />
+    <link rel="icon" href="/soukak-favicon.ico" sizes="any" />
+    <title>سوقك - السوق الموريتاني</title>
+    <meta name="description" content="منصة سوقك الموريتانية المجانية للبيع والشراء والمبادلات والمحادثة المباشرة الآمنة." />
+    <meta property="og:title" content="سوقك - السوق الموريتاني" />
+    <meta property="og:description" content="منصة سوقك الموريتانية المجانية للبيع والشراء والمبادلات والمحادثة المباشرة الآمنة." />
+    <meta property="og:image" content="/assets/aistudio/IMG-20261120-WA1204_5c48e2e7.jpg" />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="/assets/aistudio/IMG-20261120-WA1204_5c48e2e7.jpg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet" />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('soukak_theme');
+          if (t === 'dark') document.documentElement.classList.add('dark');
+          var l = localStorage.getItem('soukak_lang');
+          if (l === 'fr') {
+            document.documentElement.lang = 'fr';
+            document.documentElement.dir = 'ltr';
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[#F6F8FC] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F8FAFC] antialiased selection:bg-[#005CE6] selection:text-white">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

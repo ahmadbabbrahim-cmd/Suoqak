@@ -1,0 +1,62 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --soukak-bg: #F6F8FC;
+  --soukak-surface: #FFFFFF;
+  --soukak-surface-muted: #EEF2F7;
+  --soukak-border: #E2E8F0;
+  --soukak-text: #0F172A;
+  --soukak-text-muted: #475569;
+  --soukak-brand: #005CE6;
+  --soukak-brand-hover: #004BB8;
+  --soukak-accent: #FF6B00;
+  --soukak-price: #EA580C;
+}
+
+.dark {
+  color-scheme: dark;
+  --soukak-bg: #0B1120;
+  --soukak-surface: #111827;
+  --soukak-surface-muted: #1E293B;
+  --soukak-border: #293548;
+  --soukak-text: #F8FAFC;
+  --soukak-text-muted: #94A3B8;
+  --soukak-brand: #0EA5E9;
+  --soukak-brand-hover: #38BDF8;
+  --soukak-accent: #FB923C;
+  --soukak-price: #FB923C;
+}
+
+@layer base {
+  html {
+    font-family: 'Cairo', Tahoma, Arial, sans-serif;
+    background-color: var(--soukak-bg);
+    color: var(--soukak-text);
+  }
+
+  body {
+    background-color: var(--soukak-bg);
+    color: var(--soukak-text);
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+
+  .dark body {
+    letter-spacing: 0.005em;
+  }
+
+  .font-mono-num {
+    font-family: 'IBM Plex Mono', monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
